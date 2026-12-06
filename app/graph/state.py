@@ -14,6 +14,7 @@ class ResearchState(TypedDict, total=False):
         "initialized",
         "processing",
         "awaiting_planning",
+        "awaiting_research",
         "completed",
         "failed",
     ]
@@ -21,16 +22,19 @@ class ResearchState(TypedDict, total=False):
     current_node: str
     completed_nodes: list[str]
 
-    # Supervisor decision
+    # Supervisor information
     task_type: Literal[
         "direct_answer",
         "research_required",
     ]
 
     supervisor_reason: str
-
-    # Supervisor execution metrics
     supervisor_metrics: dict[str, Any]
+
+    # Planner information
+    research_plan: dict[str, Any]
+    task_execution_order: list[str]
+    planner_metrics: dict[str, Any]
 
     # LLM output
     result: dict[str, Any]
