@@ -1,0 +1,5 @@
+# Additional packages for the application layer (installed in Docker).
+rq>=2.1,<3
+mcp>=1.12,<2
+streamlit>=1.40,<2
+reportlab>=4.2,<5

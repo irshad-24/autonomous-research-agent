@@ -86,6 +86,8 @@ class LLMService:
         self,
         prompt: str,
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
+        *,
+        response_format: dict | None = None,
     ) -> LLMResponse:
         """Generate an answer and collect execution metadata."""
 
@@ -100,7 +102,8 @@ class LLMService:
         start_time = perf_counter()
 
         try:
-            response = self.model.invoke(messages)
+            options = {"response_format": response_format} if response_format is not None else {}
+            response = self.model.invoke(messages, **options)
 
         except RateLimitError:
             logger.warning("Groq rate limit exceeded.")
@@ -121,9 +124,11 @@ class LLMService:
             ) from None
 
         except APIStatusError as exc:
+            from app.services.provider_output import safe_provider_error
+            code, category = safe_provider_error(exc)
             logger.error(
-                "Groq API failure | status=%s",
-                exc.status_code,
+                "Groq API failure | status=%s | code=%s | category=%s | prompt_chars=%s | system_chars=%s | structured=%s",
+                exc.status_code, code, category, len(prompt), len(system_prompt), response_format is not None,
             )
 
             if exc.status_code in (401, 403):
@@ -136,9 +141,11 @@ class LLMService:
                     "LLM provider is temporarily unavailable."
                 ) from None
 
-            raise LLMServiceError(
-                "LLM provider rejected the request."
-            ) from None
+            error = LLMServiceError("LLM provider rejected the request.")
+            error.provider_status = exc.status_code
+            error.provider_code = code
+            error.provider_category = category
+            raise error from None
 
         except Exception as exc:
             logger.error(
@@ -189,6 +196,11 @@ class LLMService:
         )
 
         return result
+
+    def generate_structured(self, *, prompt, system_prompt, schema):
+        from app.services.provider_output import response_format_for
+        response_format = response_format_for(schema, self.settings.llm_model)
+        return self.generate(prompt, system_prompt, response_format=response_format)
 
 
 def get_llm_service() -> LLMService:

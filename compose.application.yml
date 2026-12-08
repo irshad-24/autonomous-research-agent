@@ -1,0 +1,70 @@
+# Use together with compose.infrastructure.yml and compose.memory.yml.
+x-app: &app
+  image: autonomous-research-platform-app:local
+  build:
+    context: .
+    dockerfile: Dockerfile.application
+x-backend-env: &backend-env
+  RESEARCH_DATABASE_URL: postgresql://research:${RESEARCH_POSTGRES_PASSWORD:?Set database password}@postgres:5432/research
+  RESEARCH_REDIS_URL: redis://redis:6379/0
+  RESEARCH_MEMORY_URL: http://memory:8081
+  RESEARCH_MEMORY_ENABLED: 'true'
+  RESEARCH_MCP_URL: http://mcp:8082/mcp
+services:
+  redis:
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - research_queue:/data
+  mcp:
+    <<: *app
+    environment:
+      TAVILY_API_KEY: ${TAVILY_API_KEY:?Set TAVILY_API_KEY in .env}
+    command: ['python', '-m', 'app.tools.mcp_server']
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import socket; socket.create_connection(("127.0.0.1",8082),3).close()']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  api:
+    <<: *app
+    env_file: .env
+    environment: *backend-env
+    command: ['sh', '-c', 'python -m scripts.setup_storage && exec python -m uvicorn app.complete_app:app --host 0.0.0.0 --port 8000']
+    ports:
+      - '127.0.0.1:18000:8000'
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      memory: {condition: service_healthy}
+      mcp: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3).read()']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+  worker:
+    <<: *app
+    env_file: .env
+    environment: *backend-env
+    command: ['python', '-m', 'scripts.research_worker']
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    stop_grace_period: 60s
+  dashboard:
+    <<: *app
+    environment:
+      RESEARCH_API_URL: http://api:8000
+    command: ['python', '-m', 'streamlit', 'run', 'frontend/research_dashboard.py', '--server.address=0.0.0.0', '--server.port=8501', '--server.headless=true', '--browser.gatherUsageStats=false']
+    ports:
+      - '127.0.0.1:18501:8501'
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8501/_stcore/health", timeout=3).read()']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  research_queue:

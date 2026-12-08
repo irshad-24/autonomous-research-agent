@@ -1,0 +1,4 @@
+langgraph-checkpoint-postgres
+psycopg[binary,pool]
+redis
+chromadb

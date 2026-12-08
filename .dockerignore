@@ -1,0 +1,50 @@
+# Git
+.git
+.gitignore
+
+# Virtual environments
+.venv/
+.venv313/
+venv/
+env/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# Testing artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# Local storage
+data/
+chroma_db/
+*.db
+*.sqlite3
+
+# Generated output
+reports/
+logs/
+*.log
+
+# Build artifacts
+build/
+dist/
+*.zip
+
+# Operating system
+.DS_Store
+Thumbs.db

@@ -64,3 +64,11 @@ def root():
 
 
 app.include_router(router)
+
+from app.research_api import router as research_router
+
+app.include_router(research_router)
+
+from app.managed_api import router as managed_router
+
+app.include_router(managed_router)
